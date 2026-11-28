@@ -1,53 +1,81 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Двое — a game for two</title>
+  <meta name="color-scheme" content="light dark">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔥</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // pick the paper before anything is painted, so night players never see a flash of day
+    try { const s = JSON.parse(localStorage.getItem('duo.settings') || '{}'); const t = s.theme || 'auto';
+      document.documentElement.dataset.theme = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'; } catch (_) {}
+  </script>
 </head>
-<body>
+<body data-screen="menu">
   <canvas id="stage"></canvas>
   <canvas id="overlay"></canvas>
 
   <!-- Title -->
-  <section id="menu" class="sheet">
-    <div class="card">
-      <span class="kicker">A game for two</span>
-      <h1>Двое</h1>
-      <p class="lede">She walks through amber, he through blue. Neither gets out alone.</p>
-      <label class="field"><span class="kicker dim">Your name</span><input id="nameInput" maxlength="16" placeholder="Name"></label>
+  <section id="menu" class="screen">
+    <div class="card title-card">
+      <span class="tape"></span>
+      <span class="kicker">A game for two · Asya &amp; Alen</span>
+      <h1 class="logo">Двое</h1>
+      <p class="lede">She is quick, he is strong. Neither gets out alone.</p>
       <div id="inviteBlock" class="hidden invite">
         <p>You're invited to room <b id="inviteCode"></b></p>
         <button id="acceptBtn" class="primary">Join your partner</button>
       </div>
-      <div class="actions">
-        <button id="hostBtn" class="primary">Play together online</button>
-        <div class="row"><input id="codeInput" maxlength="6" placeholder="Room code"><button id="joinBtn">Join</button></div>
-        <button id="localBtn">One keyboard, two players</button>
+      <button id="continueBtn" class="primary big"><span class="lbl">Play</span><span class="sub" id="continueSub"></span></button>
+      <div class="grid2">
+        <button id="localBtn" class="tile"><b>One keyboard</b><span>two players, one screen</span></button>
+        <button id="hostBtn" class="tile"><b>Play online</b><span>send your partner a link</span></button>
       </div>
-      <span class="kicker dim">Levels</span>
-      <div id="menuLevels" class="levels"></div>
+      <div class="row"><input id="codeInput" maxlength="6" placeholder="Room code" autocomplete="off"><button id="joinBtn">Join</button></div>
+      <div class="row foot">
+        <label class="field grow"><span class="kicker dim">Your name</span><input id="nameInput" maxlength="16" placeholder="Name" autocomplete="off"></label>
+      </div>
+      <div class="row foot">
+        <button id="chaptersBtn" class="ghost">All levels</button>
+        <button class="ghost" data-open="settings">Settings</button>
+      </div>
+      <span class="kicker dim progress" id="menuProgress"></span>
+    </div>
+    <div class="new-ribbon"><span class="kicker">New</span><b>Book III · Trouble</b><span>15 rooms of dogs, grannies, lava, acid rain and one helicopter</span></div>
+  </section>
+
+  <!-- Level select -->
+  <section id="chapters" class="screen hidden">
+    <div class="chapters-wrap">
+      <header class="book-head">
+        <button id="chBack" class="ghost">← Back</button>
+        <nav class="tabs" id="bookTabs"></nav>
+        <button class="icon-btn" data-open="settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.4 4.6-.1-2.2 2-1.6-2-3.4-2.4.9a8 8 0 0 0-1.9-1.1L15.6 3h-3.9l-.4 2.7c-.7.3-1.3.7-1.9 1.1l-2.4-.9-2 3.4 2 1.6a8 8 0 0 0 0 2.2l-2 1.6 2 3.4 2.4-.9c.6.4 1.2.8 1.9 1.1l.4 2.7h3.9l.4-2.7c.7-.3 1.3-.7 1.9-1.1l2.4.9 2-3.4Z"/></svg></button>
+      </header>
+      <div class="book-intro" id="bookIntro"></div>
+      <div class="cards" id="levelCards"></div>
     </div>
   </section>
 
   <!-- Room -->
   <section id="lobby" class="sheet hidden">
-    <div class="card">
+    <div class="card wide">
+      <span class="tape"></span>
       <span class="kicker">Room <b id="roomCode"></b></span>
       <h2>Who is who</h2>
       <div id="shareRow" class="row"><input id="shareLink" readonly><button id="copyBtn">Copy link</button></div>
       <div id="slots" class="slots"></div>
       <button id="swapRoles" class="ghost">Swap roles</button>
-      <span class="kicker dim">Level</span>
+      <nav class="tabs small" id="lobbyTabs"></nav>
       <div id="lobbyLevels" class="levels"></div>
       <p id="lobbyStatus" class="status"></p>
       <button id="readyBtn" class="primary" disabled>Ready</button>
-      <button id="leaveBtn" class="ghost">Leave room</button>
+      <div class="row foot"><button id="leaveBtn" class="ghost">Leave room</button><button class="ghost" data-open="settings">Settings</button></div>
     </div>
   </section>
 
@@ -59,11 +87,15 @@
         <span class="name" id="lvName"></span>
         <span class="note" id="lvNote"></span>
       </div>
-      <div class="clock" id="clock">0:00</div>
+      <div class="mid">
+        <div class="clock" id="clock">0:00</div>
+        <div id="boss" class="boss hidden"><span class="kicker" id="bossName"></span><div class="bar"><i id="bossFill"></i></div></div>
+        <div id="weather" class="chip hidden"></div>
+      </div>
       <div class="score">
-        <div><span class="kicker ember-ink">She</span><b id="gemE">0/0</b></div>
-        <div><span class="kicker tide-ink">He</span><b id="gemT">0/0</b></div>
-        <div><span class="kicker dim">Falls</span><b id="deaths">0</b></div>
+        <div class="pl"><span class="kicker ember-ink" id="nameE">ASYA</span><span class="hearts ember" id="hpE"></span><b id="gemE">0/0</b></div>
+        <div class="pl"><span class="kicker tide-ink" id="nameT">ALEN</span><span class="hearts tide" id="hpT"></span><b id="gemT">0/0</b></div>
+        <div class="pl"><span class="kicker dim">Falls</span><b id="deaths">0</b></div>
       </div>
     </div>
     <div class="bottom">
@@ -71,40 +103,75 @@
       <div id="keysHint" class="keys"></div>
     </div>
     <div id="hint" class="hint"></div>
+    <div id="banner" class="banner"><span class="kicker" id="bnKicker"></span><span class="bn-name" id="bnName"></span></div>
+    <div id="tip" class="tip hidden"></div>
   </section>
 
   <section id="pause" class="sheet hidden">
     <div class="card small">
+      <span class="tape"></span>
       <span class="kicker">Paused</span>
       <h2>A moment</h2>
       <button id="resumeBtn" class="primary">Continue</button>
+      <button id="restartBtn">Restart the level</button>
+      <button data-open="settings">Settings</button>
       <button id="quitBtn" class="ghost">Back to levels</button>
     </div>
   </section>
 
   <!-- Result -->
   <section id="result" class="sheet hidden">
-    <div class="card small">
+    <div class="card small result">
+      <span class="tape"></span>
       <span class="kicker" id="resKicker"></span>
-      <h2>Through the doors</h2>
+      <h2 id="resTitle">Through the doors</h2>
       <div class="stars" id="resStars"></div>
       <dl class="facts">
         <div><dt>Time</dt><dd id="resTime"></dd><small id="resPar"></small></div>
         <div><dt>Gems</dt><dd id="resGems"></dd></div>
         <div><dt>Falls</dt><dd id="resDeaths"></dd></div>
       </dl>
+      <dl class="facts hidden" id="resAction">
+        <div><dt>Punches</dt><dd id="resPunches"></dd></div>
+        <div><dt>Thrown</dt><dd id="resThrown"></dd></div>
+        <div><dt>Hits taken</dt><dd id="resHurt"></dd></div>
+      </dl>
+      <div class="awards" id="resAwards"></div>
       <button id="nextBtn" class="primary">Next level</button>
       <button id="replayBtn">Play it again</button>
       <button id="levelsBtn" class="ghost">Levels</button>
     </div>
   </section>
 
+  <!-- Settings: for this screen only -->
+  <section id="settings" class="sheet hidden">
+    <div class="card settings">
+      <span class="tape"></span>
+      <span class="kicker">Settings · only on this screen</span>
+      <h2>Make it yours</h2>
+      <p class="dim small-note">Your partner keeps their own. Night paper on yours, day paper on theirs — that's fine.</p>
+      <div class="set-row"><span>Paper</span><div class="seg" data-k="theme"><button data-v="light">Day</button><button data-v="dark">Night</button><button data-v="auto">Like my system</button></div></div>
+      <div class="set-row"><span>Sound</span><input type="range" id="volRange" min="0" max="1" step="0.05"></div>
+      <div class="set-row"><span>Screen shake</span><div class="seg" data-k="shake"><button data-v="1">Full</button><button data-v="0.5">Gentle</button><button data-v="0">Off</button></div></div>
+      <div class="set-row"><span>Key hints</span><div class="seg" data-k="hints"><button data-v="true">Show</button><button data-v="false">Hide</button></div></div>
+      <div class="controls" id="controlsRef"></div>
+      <button id="setClose" class="primary">Done</button>
+    </div>
+  </section>
+
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <script src="js/net.js"></script>
+  <script src="js/theme.js"></script>
+  <script src="js/sfx.js"></script>
   <script src="js/levels.js"></script>
+  <script src="js/levels3.js"></script>
+  <script src="js/levels3b.js"></script>
+  <script src="js/levels3c.js"></script>
+  <script src="js/levels3d.js"></script>
   <script src="js/rig_defs.js"></script>
   <script src="js/rig.js"></script>
+  <script src="js/trouble.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

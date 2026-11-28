@@ -4,6 +4,8 @@
 // 'e' Ember gem, 't' Tide gem, 's' secret gem (both must be next to it), '1' '2' starts, 'E' 'T' doors,
 // 'C' crate, 'J' spring, 'v' gravity pad, 'X' swap stone, 'O'<->'Q' and 'P'<->'R' portals,
 // 'p' 'q' 'r' pressure plates (signal = the letter), 'k' 'm' levers (signal = the letter), 'f' fan (always on).
+// Book III adds (see levels3.js): 'M' lava, '=' bars to hang from, 'd' dog, 'o' pup, 'D' big dog, 'g' granny,
+// 'n' goon with a gun, 'h' heart, 'u' umbrella, 'b' banana peel.
 // Objects: gates (shrink up when their signal is on), movers (slide by dx/dy), fans with a signal.
 const LEVELS = (() => {
   const COLS = 32, ROWS = 18;
@@ -27,7 +29,7 @@ const LEVELS = (() => {
     return { name, note, par, map: g.map((row) => row.join('')), objs, flags };
   }
 
-  return [
+  const list = [
     make('First Steps', 'She walks through amber, he through blue. The shadow takes both. Stand close and press act: high five.', 45, (a) => {
       a.solid(16, 16, 10, 12, 'L'); a.solid(16, 16, 16, 18, 'W'); a.solid(16, 16, 22, 23, 'G');
       a.solid(14, 14, 4, 8); a.solid(12, 12, 11, 20); a.solid(14, 14, 23, 25);
@@ -653,4 +655,6 @@ const LEVELS = (() => {
     }),
 
   ];
+  list.make = make;   // Book III (levels3.js) builds its rooms with the same tools
+  return list;
 })();

@@ -37,7 +37,25 @@ const Rig = (() => {
     five: { ra: [-160, -10], e: 'smile' },
     kiss: { tilt: 8, head: -10, la: [-60, -60], ra: [-40, -80], e: 'kiss' },
     arrive: { la: [160, 10], ra: [-160, -10], laL: [20, 0], raL: [-20, 0], e: 'smile' },
+    // Book III: fists, bars, lifting and being lifted
+    punch1: { tilt: 10, hip: -78, ra: [-88, -4], la: [-45, -95], ll: [-22, 10], rl: [26, 8], e: 'focus' },
+    punch2: { tilt: 12, hip: -78, la: [-90, -2], ra: [-40, -100], ll: [26, 8], rl: [-22, 10], e: 'focus' },
+    upper: { tilt: -8, hip: -80, ra: [-165, -25], la: [-35, -95], ll: [-12, 12], rl: [18, 30], e: 'focus' },
+    kick: { tilt: -16, hip: -80, la: [-150, -20], ra: [-130, -30], rl: [-95, 0], ll: [12, 18], e: 'focus' },
+    throw: { tilt: 16, hip: -77, la: [-95, -8], ra: [-105, -4], ll: [-28, 12], rl: [28, 6], e: 'smile' },
+    hang1: { hip: -82, la: [-178, 0], ra: [-168, -12], ll: [8, 22], rl: [-14, 32], e: 'focus' },
+    hang2: { hip: -82, la: [-168, -12], ra: [-178, 0], ll: [-14, 32], rl: [8, 22], e: 'focus' },
+    carried: { hip: -74, tilt: -10, la: [-125, -50], ra: [-140, -30], ll: [-70, 95], rl: [-55, 100], e: 'wow' },
+    strain: { tilt: 22, hip: -60, la: [-165, -25], ra: [-160, -30], ll: [-45, 75], rl: [-30, 60], e: 'focus' },
+    glide: { la: [-172, -5], ra: [-150, -40], ll: [5, 25], rl: [-15, 35], e: 'smile' },
+    sneak1: { tilt: 18, hip: -70, la: [-30, -110], ra: [-20, -120], ll: [-30, 45], rl: [25, 30], e: 'focus' },
+    sneak2: { tilt: 18, hip: -70, la: [-25, -115], ra: [-30, -110], ll: [25, 30], rl: [-30, 45], e: 'focus' },
   };
+  // the same frames with things in the hands: _u = an umbrella up in one hand, _c = something carried overhead
+  for (const n of ['idle', 'walk1', 'walk2', 'walk3', 'walk4', 'run1', 'run2', 'jump', 'fall', 'land', 'sneak1', 'sneak2']) {
+    POSES[n + '_u'] = Object.assign({}, POSES[n], { ra: [-168, -14] });
+    POSES[n + '_c'] = Object.assign({}, POSES[n], { la: [-172, -12], ra: [-168, -16], tilt: (POSES[n].tilt || 0) * 0.4 });
+  }
 
   function cf(fr, c, v) {
     const C = CH[c], V = DV[v], k = KC * C.s, s = V.s;
