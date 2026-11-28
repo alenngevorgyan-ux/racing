@@ -7,9 +7,11 @@ const fs = require('fs');
 const path = require('path');
 
 const KEYS = {
-  ember: { left: 'KeyA', right: 'KeyD', jump: 'KeyW', act: 'KeyS', hand: 'KeyQ' },
-  tide: { left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', act: 'ArrowDown', hand: 'Enter' },
+  ember: { left: 'KeyA', right: 'KeyD', jump: 'KeyW', act: 'KeyS', hand: 'KeyQ', punch: 'Space' },
+  tide: { left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', act: 'ArrowDown', hand: 'Enter', punch: 'ShiftRight' },
 };
+// the page's scripts, in the order index.html loads them (the network and the rig are stubs here)
+const FILES = ['theme.js', 'sfx.js', 'levels.js', 'levels3.js', 'levels3b.js', 'levels3c.js', 'levels3d.js', 'trouble.js', 'game.js'];
 
 function inert(overrides = {}) {
   let p;
@@ -31,7 +33,7 @@ function inert(overrides = {}) {
 
 function boot() {
   const dir = path.join(__dirname, '..', 'js');
-  let src = fs.readFileSync(path.join(dir, 'levels.js'), 'utf8') + '\n;\n' + fs.readFileSync(path.join(dir, 'game.js'), 'utf8');
+  let src = FILES.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n;\n');
   src = src.replace('function render(', 'function render() {}\n  function __unusedRender(');
   src += '\n;globalThis.__LEVELS = LEVELS;';
   const listeners = {};
@@ -165,7 +167,43 @@ function makeBot(world, FPS = 60) {
       yield out;
     }
   }
-  return { P, L, walk, run, jump, hold, wait, until, tap, par, race, FPS };
+  // Book III: the creatures and the action layer
+  const S = () => world.duo.TR.S;
+  const mobs = (kind) => S().mobs.filter((m) => !kind || m.kind === kind);
+  function* face(role, dir) { if (P(role).face !== dir) { yield one(role, dir > 0 ? { right: true } : { left: true }); yield {}; } }
+  function* punch(role) { yield* tap(role, 'punch'); }
+  // walk up to a creature (stop `gap` short of it, facing it) and punch until it is dizzy
+  function* beat(role, m, gap = 0.75) {
+    for (let n = 0; n < FPS * 12; n++) {
+      if (['stun', 'flat'].includes(m.state)) return;
+      const p = P(role), d = m.x - p.x;
+      if (Math.abs(d) > gap + 0.25) { yield one(role, d > 0 ? { right: true } : { left: true }); continue; }
+      if (p.face !== Math.sign(d)) { yield one(role, d > 0 ? { right: true } : { left: true }); continue; }
+      yield* tap(role, 'punch');
+      yield* wait(0.12);
+    }
+    throw new Error(`${role} could not knock out the ${m.kind}`);
+  }
+  // pick up a dizzy creature in front of you
+  function* grab(role, m) {
+    for (let n = 0; n < 6; n++) {
+      const p = P(role), d = m.x - p.x;
+      if (Math.abs(d) > 0.9) yield* walk(role, m.x - Math.sign(d || 1) * 0.6, 0.15);
+      if (P(role).face !== Math.sign(m.x - P(role).x || 1)) yield* face(role, Math.sign(m.x - P(role).x || 1));
+      yield* tap(role, 'act');
+      if (m.state === 'held') return;
+    }
+    throw new Error(`${role} could not grab the ${m.kind} (state ${m.state})`);
+  }
+  // far: throw on the run (hold the direction); otherwise a lob that lands just in front
+  function* toss(role, dir, far = true) {
+    yield* face(role, dir);
+    const n = Math.max(1, Math.round(FPS / 30));
+    const mv = far ? (dir > 0 ? { right: true } : { left: true }) : {};
+    for (let i = 0; i < n; i++) yield one(role, Object.assign({ punch: true }, mv));
+    for (let i = 0; i < n; i++) yield {};
+  }
+  return { P, L, walk, run, jump, hold, wait, until, tap, par, race, FPS, S, mobs, face, punch, beat, grab, toss };
 }
 
 // ---------------------------------------------------------------- runner
@@ -176,6 +214,7 @@ function play(levelIdx, solution, opts = {}) {
   const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
   const world = boot();
   if (typeof levelIdx === 'object') { world.LEVELS.push(levelIdx); levelIdx = world.LEVELS.length - 1; }
+  world.duo.god = !!opts.god;
   world.duo.startLevel(levelIdx);
   const bot = makeBot(world, fps);
   const gen = solution(bot);
@@ -224,7 +263,7 @@ function play(levelIdx, solution, opts = {}) {
   return {
     won: !!Lv.won, t: Lv.t, deaths: Lv.deaths, error: error && error.message,
     gems: `${gems.filter((g) => g.taken).length}/${gems.length}`, allGems: gems.every((g) => g.taken),
-    secret: sec ? sec.taken : null, par: Lv.def.par,
+    secret: sec ? sec.taken : null, par: Lv.def.par, hurt: Lv.stats ? Lv.stats.hurt : 0, kos: Lv.stats ? Lv.stats.kos : 0,
     missing: Lv.gems.filter((g) => !g.taken).map((g) => `${g.kind}@${g.x - 0.5},${g.y - 0.5}`),
     pos: `she ${p.ember.x.toFixed(2)},${p.ember.y.toFixed(2)} g${p.ember.g}  he ${p.tide.x.toFixed(2)},${p.tide.y.toFixed(2)} g${p.tide.g}`,
   };
@@ -234,8 +273,8 @@ function play(levelIdx, solution, opts = {}) {
 function room(fn, flags = {}) {
   const g = Array.from({ length: 18 }, (_, r) => Array.from({ length: 32 }, (_, c) => (r === 0 || r >= 16 || c === 0 || c === 31 ? '#' : ' ')));
   const objs = [];
-  fn({ solid: (r0, r1, c0, c1, ch = '#') => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) g[r][c] = ch; }, set: (r, c, ch) => { g[r][c] = ch; }, obj: (o) => objs.push(o) });
+  fn({ solid: (r0, r1, c0, c1, ch = '#') => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) g[r][c] = ch; }, clear: (r0, r1, c0, c1) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) g[r][c] = ' '; }, set: (r, c, ch) => { g[r][c] = ch; }, obj: (o) => objs.push(o), flag: (k, v) => { flags[k] = v; } });
   return { name: 'room', note: '', par: 99, map: g.map((r) => r.join('')), objs, flags };
 }
 
-module.exports = { boot, play, makeBot, KEYS, room };
+module.exports = { boot, play, makeBot, KEYS, room, FILES };

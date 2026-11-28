@@ -1,7 +1,7 @@
 // Runs the real render code (against inert canvas stubs) on every level for 2 seconds, to catch exceptions.
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..', 'js');
-const src = ['levels.js', 'game.js'].map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n;\n') + '\n;globalThis.__LEVELS = LEVELS;';
+const src = ['theme.js', 'sfx.js', 'levels.js', 'levels3.js', 'levels3b.js', 'levels3c.js', 'levels3d.js', 'trouble.js', 'game.js'].map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n;\n') + '\n;globalThis.__LEVELS = LEVELS;';
 function inert() { let p; p = new Proxy(function () {}, { get(t, k) { if (k === Symbol.toPrimitive) return () => 1; if (k === 'then') return undefined; if (k === 'length') return 0; return p; }, set() { return true; }, apply() { return p; }, construct() { return p; } }); return p; }
 let now = 1000, raf = null;
 const sb = { console, Math, JSON, Map, Set, Array, Object, Number, String, Promise, URLSearchParams, Symbol, Error,
